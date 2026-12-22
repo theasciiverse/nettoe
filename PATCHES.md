@@ -100,6 +100,7 @@ is described in protocol.txt.
   mostly with the best move from a small minimax, now and then a careless
   one.
 - `.github/workflows/release.yml`: static Linux in Alpine (x86_64,
-  aarch64), macOS (x86_64, arm64) and Windows (x64 and ARM64, MSYS2 with
+  aarch64), macOS (x86_64, arm64, both on the Intel runner, arm64
+  cross-built with `CONFIGURE_HOST`) and Windows (x64 and ARM64, MSYS2 with
   clang, configure `--without-terminfo`, linked statically, `nettoe.exe`
   in a .zip), plus SHA256SUMS, on a tag.

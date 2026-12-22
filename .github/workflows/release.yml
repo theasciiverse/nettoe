@@ -58,9 +58,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: x86_64-apple-darwin, arch: x86_64 }
-          - { target: aarch64-apple-darwin, arch: arm64 }
-    runs-on: macos-15
+          - { target: x86_64-apple-darwin, arch: x86_64, host: "" }
+          - { target: aarch64-apple-darwin, arch: arm64, host: aarch64-apple-darwin }
+    # Intel runner for both: the arm64 ones were often not available;
+    # arm64 is cross-built there (CONFIGURE_HOST)
+    runs-on: macos-15-intel
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
@@ -70,7 +72,7 @@ jobs:
 
       - name: Build and package
         run: |
-          CFLAGS="-O2 -arch ${{ matrix.arch }}" LDFLAGS="-arch ${{ matrix.arch }}" asciiverse/build.sh
+          CONFIGURE_HOST="${{ matrix.host }}" CFLAGS="-O2 -arch ${{ matrix.arch }}" LDFLAGS="-arch ${{ matrix.arch }}" asciiverse/build.sh
           strip out/nettoe
           file out/nettoe
           asciiverse/package.sh ${{ matrix.target }}
