@@ -28,12 +28,14 @@
 #include <errno.h>
 #include <unistd.h>
 #include <stdlib.h>
+#ifndef _WIN32	/* Asciiverse: Winsock there, asciiverse/win-compat.h */
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <sys/wait.h>
 #include <netdb.h>
+#endif
 #include <signal.h>
 #include <time.h>
 
@@ -119,6 +121,23 @@ int main (int argc, char *argv[])
 
   parse_cmd_args(argc, argv);
 
+#ifdef _WIN32
+  /* Asciiverse: Winsock, and ECMA-48 colours in the Windows console */
+  {
+    WSADATA wsa;
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode;
+
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0)
+      {
+        fprintf(stderr, "nettoe: Winsock did not start\n");
+        exit(EXIT_FAILURE);
+      }
+    if (GetConsoleMode(out, &mode))
+      SetConsoleMode(out, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    SetConsoleOutputCP(CP_UTF8);
+  }
+#else
   /* Remove any elevated access, and do not go on if that fails. */
   if (setegid(getgid()) != 0 || setgid(getgid()) != 0
       || seteuid(getuid()) != 0 || setuid(getuid()) != 0)
@@ -126,6 +145,7 @@ int main (int argc, char *argv[])
       perror("nettoe: dropping privileges");
       exit(EXIT_FAILURE);
     }
+#endif
 
   srandom(time(0));
 
@@ -137,7 +157,9 @@ int main (int argc, char *argv[])
   atexit(nettoe_term_set_default_color);
   /* And at abnormal exits. */
   signal(SIGINT, reset_color);
+#ifndef _WIN32	/* Asciiverse: Windows has no SIGKILL (nor can it be caught) */
   signal(SIGKILL, reset_color);
+#endif
   signal(SIGTERM, reset_color);
 
   while (1)
@@ -573,12 +595,16 @@ static void network_menu (void)
 
   if (selection == 1)
     {
+#ifndef _WIN32	/* Asciiverse: no SIGPIPE on Windows */
       signal(SIGPIPE, SIG_IGN);
+#endif
       server_start ();
     }
   else if (selection == 2)
     {
+#ifndef _WIN32	/* Asciiverse: no SIGPIPE on Windows */
       signal(SIGPIPE, SIG_IGN);
+#endif
       client_start ();
     }
 

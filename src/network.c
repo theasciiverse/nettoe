@@ -28,6 +28,7 @@
 #include <errno.h>
 #include <unistd.h>
 #include <stdlib.h>
+#ifndef _WIN32	/* Asciiverse: Winsock there, asciiverse/win-compat.h */
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -36,6 +37,7 @@
 #include <netdb.h>
 #include <ifaddrs.h>
 #include <net/if.h>
+#endif
 
 #include "network.h"
 #include "centre.h"	/* Asciiverse: centred output */
@@ -301,6 +303,54 @@ void give_local_IP(char *local_ip_address, int len)
  * line with the given indent: the network interfaces that are up, not
  * the loopback, IPv4 first, then IPv6 without link-local ones. Returns
  * how many it printed. */
+#ifdef _WIN32
+/* Asciiverse: the same from GetAdaptersAddresses() on Windows. */
+int print_local_addresses(const char *indent)
+{
+	IP_ADAPTER_ADDRESSES *ifs, *ifa;
+	IP_ADAPTER_UNICAST_ADDRESS *ua;
+	ULONG size = 32768;
+	char addr[NI_MAXHOST];
+	int pass, count = 0;
+
+	if ((ifs = malloc(size)) == NULL)
+		return 0;
+	if (GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_SKIP_ANYCAST
+	    | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER, NULL,
+	    ifs, &size) != ERROR_SUCCESS) {
+		free(ifs);
+		return 0;
+	}
+	for (pass = 0; pass < 2; pass++) {
+		int family = pass == 0 ? AF_INET : AF_INET6;
+
+		if (addrfamily != AF_UNSPEC && addrfamily != family)
+			continue;
+		for (ifa = ifs; ifa != NULL && count < 6; ifa = ifa->Next) {
+			if (ifa->OperStatus != IfOperStatusUp
+			    || ifa->IfType == IF_TYPE_SOFTWARE_LOOPBACK)
+				continue;
+			for (ua = ifa->FirstUnicastAddress; ua != NULL && count < 6;
+			     ua = ua->Next) {
+				struct sockaddr *sa = ua->Address.lpSockaddr;
+
+				if (sa->sa_family != family)
+					continue;
+				if (family == AF_INET6 && IN6_IS_ADDR_LINKLOCAL(
+				    &((struct sockaddr_in6 *) sa)->sin6_addr))
+					continue;
+				if (getnameinfo(sa, ua->Address.iSockaddrLength,
+				    addr, sizeof(addr), NULL, 0, NI_NUMERICHOST) == 0) {
+					printf("%s%s\n", indent, addr);
+					count++;
+				}
+			}
+		}
+	}
+	free(ifs);
+	return count;
+}
+#else
 int print_local_addresses(const char *indent)
 {
 	struct ifaddrs *ifs, *ifa;
@@ -339,6 +389,7 @@ int print_local_addresses(const char *indent)
 	freeifaddrs(ifs);
 	return count;
 } /* print_local_addresses(const char *) */
+#endif
 
 
 /* NOT USED */

@@ -16,6 +16,17 @@ export CFLAGS="${CFLAGS:--O2}"
 export LDFLAGS="${LDFLAGS:-}"
 rm -rf build out
 mkdir -p build out
+if [ -n "${MSYSTEM:-}" ]; then
+  # Windows (MSYS2): Winsock through asciiverse/win-compat.h, ECMA-48
+  # colours without terminfo, linked statically
+  CFLAGS="$CFLAGS -std=gnu11 -Wno-incompatible-pointer-types -include $(cygpath -m "$PWD/asciiverse/win-compat.h")"
+  LDFLAGS="$LDFLAGS -static"
+  export LIBS="-liphlpapi -lws2_32"
+  (cd build && ../configure --quiet --disable-desktop --without-terminfo && make -s -j"$JOBS")
+  cp build/src/nettoe.exe out/nettoe.exe
+  cp docs/nettoe.6 out/nettoe.6
+  exit 0
+fi
 (cd build && nice -n 10 ../configure --quiet --disable-desktop ${CONFIGURE_HOST:+--host=$CONFIGURE_HOST} \
   && nice -n 10 make -s -j"$JOBS")
 cp build/src/nettoe out/nettoe

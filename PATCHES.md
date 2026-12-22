@@ -73,11 +73,17 @@ Unchanged: the game listens on TCP port 7501 (fixed at build time with
 direct, host and guest on a LAN or with a reachable address. The protocol
 is described in protocol.txt.
 
-Windows: not built. The network code is BSD sockets (getaddrinfo, accept,
-read/write on socket descriptors) and would need Winsock (WSAStartup,
-closesocket, recv/send) and a getifaddrs replacement
-(GetAdaptersAddresses); the screen code is plain escape codes, which the
-Windows 10 console understands.
+- **Windows** (x64 and ARM64, from 1.5.1-av.3), each under `_WIN32`:
+  Winsock in place of BSD sockets, through `asciiverse/win-compat.h`,
+  which the Windows build hands to the compiler first (`read()`,
+  `write()` and `close()`, used only on sockets, become `recv()`,
+  `send()` and `closesocket()`; `random()` is `rand()`); `main()` starts
+  Winsock, turns on the console's ECMA-48 escape codes and UTF-8, and
+  skips the privilege drop, which Windows has no use for; no `SIGKILL`
+  or `SIGPIPE` handlers (`nettoe.c`). The addresses shown to a guest
+  come from `GetAdaptersAddresses()` (`network.c`); the screen is
+  centred by the console's width and cleared with escape codes
+  (`terminal.c`).
 - **How to play it, at the top of README.** A short note on installing and
   starting it with av, or from a release archive; the original text follows
   unchanged.
@@ -94,4 +100,6 @@ Windows 10 console understands.
   mostly with the best move from a small minimax, now and then a careless
   one.
 - `.github/workflows/release.yml`: static Linux in Alpine (x86_64,
-  aarch64) and macOS (x86_64, arm64), plus SHA256SUMS, on a tag.
+  aarch64), macOS (x86_64, arm64) and Windows (x64 and ARM64, MSYS2 with
+  clang, configure `--without-terminfo`, linked statically, `nettoe.exe`
+  in a .zip), plus SHA256SUMS, on a tag.

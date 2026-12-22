@@ -131,8 +131,13 @@ void nettoe_term_clear (void)
    else
 #endif
    {
+#ifdef _WIN32
+     /* Asciiverse: no clear(1) on Windows; ECMA-48 does it */
+     printf("%c[H%c[2J%c[3J", 0x1B, 0x1B, 0x1B);
+#else
      if (system("clear 2>/dev/null"))
        fprintf(stderr, "Terminal access failed.\n");
+#endif
    }
    centre_home();
 }
@@ -250,7 +255,9 @@ void nettoe_beep (void)
 #include <stdarg.h>
 #include <string.h>
 #include <unistd.h>
+#ifndef _WIN32
 #include <sys/ioctl.h>
+#endif
 
 #define CENTRE_WIDTH 61
 
@@ -259,12 +266,26 @@ static int centre_line_start = 1;
 
 static void centre_measure (void)
 {
+#ifdef _WIN32
+   /* Asciiverse: the console's width on Windows */
+   CONSOLE_SCREEN_BUFFER_INFO info;
+
+   centre_margin = 0;
+   if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &info))
+     {
+       int cols = info.srWindow.Right - info.srWindow.Left + 1;
+       if (cols > CENTRE_WIDTH)
+         centre_margin = (cols - CENTRE_WIDTH) / 2;
+     }
+   return;
+#else
    struct winsize ws;
 
    centre_margin = 0;
    if (isatty(STDOUT_FILENO) && ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0
        && ws.ws_col > CENTRE_WIDTH)
      centre_margin = (ws.ws_col - CENTRE_WIDTH) / 2;
+#endif
 }
 
 static void centre_write (const char *s, size_t n)
